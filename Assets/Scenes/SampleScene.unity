@@ -417,7 +417,7 @@ MonoBehaviour:
   - Name: Max
     NetLOD: 4
     Users: 
-  _maxPlayers: 10
+  _maxPlayers: 50
   AvatarSpawning: 1
   AvatarPrefab: {fileID: 7515075857926386477, guid: a1eb6e86246d7461787d6f063390ecce, type: 3}
   AvatarSpawnLocation: {fileID: 201231785}

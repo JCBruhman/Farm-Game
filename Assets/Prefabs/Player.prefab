@@ -342,6 +342,7 @@ MonoBehaviour:
   lookSpeed: 2
   lookXLimit: 45
   GroundDrag: 5
+  playerPrefab: {fileID: 7515075857926386478}
   height: 3
   isGrounded:
     serializedVersion: 2
@@ -351,6 +352,7 @@ MonoBehaviour:
   crouchY: 0.5
   standY: 2
   crouchKey: 306
+  escapeKey: 27
   canMove: 1
   cameraYOffset: 0.6
   state: 0

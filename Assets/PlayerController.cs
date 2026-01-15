@@ -12,6 +12,7 @@ public class PlayerController : MonoBehaviour
     public float lookSpeed;
     public float lookXLimit;
     public float GroundDrag;
+    public GameObject playerPrefab;
  
     CharacterController characterController;
     Vector3 moveDirection = Vector3.zero;
@@ -27,6 +28,7 @@ public class PlayerController : MonoBehaviour
     public float crouchY;
     public float standY;
     public KeyCode crouchKey = KeyCode.LeftControl;
+    public KeyCode escapeKey = KeyCode.Escape;
  
     [HideInInspector]
     public bool canMove = true;
@@ -133,9 +135,13 @@ public class PlayerController : MonoBehaviour
         {
             transform.localScale = new Vector3(transform.localScale.x, standY, transform.localScale.z);
         }
-        if(Input.GetKeyDown(KeyCode.Escape))
+        // if(Input.GetKeyDown(escapeKey))
+        // {
+        //     Application.Quit();
+        // }
+        if (Input.GetKeyDown(KeyCode.P))
         {
-            Application.Quit();
+            Destroy(playerPrefab);
         }
     }
 
