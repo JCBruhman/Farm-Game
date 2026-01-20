@@ -4,7 +4,7 @@ using UnityEngine;
 
 public class CameraMovement : MonoBehaviour
 {
-   public float sensX;
+    public float sensX;
     public float sensY;
     public Transform orientation;
 
@@ -16,8 +16,6 @@ public class CameraMovement : MonoBehaviour
     {
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
-
-
     }
 
     // Update is called once per frame
@@ -26,6 +24,7 @@ public class CameraMovement : MonoBehaviour
         Cursor.lockState = CursorLockMode.Locked;
         MouseLook();
     }
+
     void MouseLook()
     {
         float mouseX = Input.GetAxis("Mouse X") * Time.deltaTime * sensX;
@@ -38,5 +37,4 @@ public class CameraMovement : MonoBehaviour
         transform.rotation = Quaternion.Euler(xRot, yRot, 0);
         orientation.rotation = Quaternion.Euler(0, yRot, 0);
     }
-
 }

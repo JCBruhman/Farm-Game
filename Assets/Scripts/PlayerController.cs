@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
- 
+
 public class PlayerController : MonoBehaviour
 {
     [Header("Base setup")]
@@ -13,10 +13,13 @@ public class PlayerController : MonoBehaviour
     public float lookXLimit;
     public float GroundDrag;
     public GameObject playerPrefab;
- 
+
     CharacterController characterController;
     Vector3 moveDirection = Vector3.zero;
     float rotationX;
+
+    public float maxSlopeAngle;
+    private RaycastHit slopeHit;
 
     public float height;
     public LayerMask isGrounded;
@@ -29,16 +32,16 @@ public class PlayerController : MonoBehaviour
     public float standY;
     public KeyCode crouchKey = KeyCode.LeftControl;
     public KeyCode escapeKey = KeyCode.Escape;
- 
+
     [HideInInspector]
     public bool canMove = true;
- 
+
     [SerializeField]
     private float cameraYOffset = 0.4f;
     private Camera playerCamera;
- 
+
     private Alteruna.Avatar _avatar;
- 
+
     public MovementState state;
 
     public KeyCode sprintKey = KeyCode.LeftShift;
@@ -49,7 +52,7 @@ public class PlayerController : MonoBehaviour
         Sprinting,
         Crouching,
         Sliding,
-        Air
+        Air,
     }
 
     void Start()
@@ -57,57 +60,70 @@ public class PlayerController : MonoBehaviour
         standY = transform.localScale.y;
 
         _avatar = GetComponent<Alteruna.Avatar>();
- 
+
         if (!_avatar.IsMe)
             return;
-        
+
         characterController = GetComponent<CharacterController>();
         playerCamera = Camera.main;
-        playerCamera.transform.position = new Vector3(transform.position.x, transform.position.y + cameraYOffset, transform.position.z);
+        playerCamera.transform.position = new Vector3(
+            transform.position.x,
+            transform.position.y + cameraYOffset,
+            transform.position.z
+        );
+
         playerCamera.transform.SetParent(transform);
+
         // Lock cursor
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
 
         rb = GetComponent<Rigidbody>();
     }
- 
+
     void Update()
     {
         if (!_avatar.IsMe)
             return;
-        
+
         bool isRunning = false;
- 
+
         // Press Left Shift to run
         isRunning = Input.GetKey(KeyCode.LeftShift);
- 
+
         // We are grounded, so recalculate move direction based on axis
         Vector3 forward = transform.TransformDirection(Vector3.forward);
         Vector3 right = transform.TransformDirection(Vector3.right);
- 
-        float curSpeedX = canMove ? (isRunning ? sprintingSpeed : walkingSpeed) * Input.GetAxis("Vertical") : 0;
-        float curSpeedY = canMove ? (isRunning ? sprintingSpeed : walkingSpeed) * Input.GetAxis("Horizontal") : 0;
+
+        float curSpeedX = canMove
+            ? (isRunning ? sprintingSpeed : walkingSpeed) * Input.GetAxis("Vertical")
+            : 0;
+
+        float curSpeedY = canMove
+            ? (isRunning ? sprintingSpeed : walkingSpeed) * Input.GetAxis("Horizontal")
+            : 0;
+
         float movementDirectionY = moveDirection.y;
         moveDirection = (forward * curSpeedX) + (right * curSpeedY);
- 
+
         if (Input.GetButton("Jump") && canMove && characterController.isGrounded)
         {
             moveDirection.y = jumpSpeed;
         }
+
         else
         {
             moveDirection.y = movementDirectionY;
         }
- 
+
         if (!characterController.isGrounded)
         {
             moveDirection.y -= gravity * Time.deltaTime;
         }
- 
+
         // Move the controller
         characterController.Move(moveDirection * Time.deltaTime);
- 
+
         // Player and Camera rotation
         if (canMove && playerCamera != null)
         {
@@ -117,51 +133,81 @@ public class PlayerController : MonoBehaviour
             transform.rotation *= Quaternion.Euler(0, Input.GetAxis("Mouse X") * lookSpeed, 0);
         }
 
-        grounded = Physics.Raycast(transform.position, Vector3.down, height * 0.5f + 0.2f, isGrounded);
+        grounded = Physics.Raycast(
+            transform.position,
+            Vector3.down,
+            height * 0.5f + 0.2f,
+            isGrounded
+        );
 
-        if(grounded)
-        rb.drag = GroundDrag;
+        if (grounded)
+            rb.drag = GroundDrag;
+
         else
-        rb.drag = 0f;
+            rb.drag = 0f;
 
         StateHandler();
 
         if (Input.GetKeyDown(crouchKey))
         {
-            transform.localScale = new Vector3(transform.localScale.x, crouchY, transform.localScale.z);
+            transform.localScale = new Vector3(
+                transform.localScale.x,
+                crouchY,
+                transform.localScale.z
+            );
+
             rb.AddForce(Vector3.down * 5f, ForceMode.Impulse);
         }
         if (Input.GetKeyUp(crouchKey))
         {
-            transform.localScale = new Vector3(transform.localScale.x, standY, transform.localScale.z);
+            transform.localScale = new Vector3(
+                transform.localScale.x,
+                standY,
+                transform.localScale.z
+            );
         }
-        // if(Input.GetKeyDown(escapeKey))
-        // {
-        //     Application.Quit();
-        // }
-        if (Input.GetKeyDown(KeyCode.P))
+        if (OnSlope())
         {
-            Destroy(playerPrefab);
+            rb.AddForce(GetSlopeMoveDirection() * moveDirection.magnitude * 20f, ForceMode.Force);
         }
     }
 
-    public void StateHandler() 
+    public void StateHandler()
     {
         if (grounded && Input.GetKeyDown(crouchKey))
         {
             state = MovementState.Crouching;
         }
+
         if (grounded && Input.GetKey(sprintKey))
         {
             state = MovementState.Sprinting;
         }
+
         else if (grounded)
         {
             state = MovementState.Walking;
         }
+
         else
         {
             state = MovementState.Air;
         }
+    }
+
+    private bool OnSlope()
+    {
+        if (Physics.Raycast(transform.position, Vector3.down, out slopeHit, height * 0.5f + 0.3f))
+        {
+            float angle = Vector3.Angle(Vector3.up, slopeHit.normal);
+            return angle < maxSlopeAngle && angle != 0;
+        }
+        
+        return false;
+    }
+
+    private Vector3 GetSlopeMoveDirection()
+    {
+        return Vector3.ProjectOnPlane(moveDirection, slopeHit.normal).normalized;
     }
 }
