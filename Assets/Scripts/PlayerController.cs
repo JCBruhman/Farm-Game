@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Collections.Generic;
+using Alteruna;
 using UnityEngine;
+
 
 public class PlayerController : MonoBehaviour
 {
@@ -57,33 +59,45 @@ public class PlayerController : MonoBehaviour
 
     void Start()
     {
-        standY = transform.localScale.y;
-
+        Multiplayer.Instance.Connect();
         _avatar = GetComponent<Alteruna.Avatar>();
 
-        if (!_avatar.IsMe)
+        // Safety: ensure avatar exists before checking ownership to avoid NRE in single-player/testing.
+        if (_avatar == null || !_avatar.IsMe)
             return;
 
         characterController = GetComponent<CharacterController>();
         playerCamera = Camera.main;
+        // Use the CharacterController's height as the standing height if available.
+        if (characterController != null)
+        {
+            standY = characterController.height;
+        }
         playerCamera.transform.position = new Vector3(
             transform.position.x,
             transform.position.y + cameraYOffset,
             transform.position.z
         );
 
-        playerCamera.transform.SetParent(transform);
+    playerCamera.transform.SetParent(transform);
 
         // Lock cursor
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
 
         rb = GetComponent<Rigidbody>();
+        if (rb != null)
+        {
+            // We're driving movement with CharacterController. Make Rigidbody kinematic so physics forces
+            // don't conflict with CharacterController.Move (prevents jitter and unintended pushes).
+            rb.isKinematic = true;
+        }
     }
 
     void Update()
     {
-        if (!_avatar.IsMe)
+
+        if (_avatar == null || !_avatar.IsMe)
             return;
 
         bool isRunning = false;
@@ -140,35 +154,64 @@ public class PlayerController : MonoBehaviour
             isGrounded
         );
 
-        if (grounded)
-            rb.drag = GroundDrag;
-
-        else
-            rb.drag = 0f;
+        // If a Rigidbody exists, keep drag tuned when grounded. If it's kinematic this is a no-op.
+        if (rb != null)
+        {
+            rb.drag = grounded ? GroundDrag : 0f;
+        }
 
         StateHandler();
 
+        // Crouch: adjust CharacterController height/center instead of scaling the transform.
         if (Input.GetKeyDown(crouchKey))
         {
-            transform.localScale = new Vector3(
-                transform.localScale.x,
-                crouchY,
-                transform.localScale.z
-            );
-
-            rb.AddForce(Vector3.down * 5f, ForceMode.Impulse);
+            if (characterController != null)
+            {
+                characterController.height = crouchY;
+                characterController.center = new Vector3(
+                    characterController.center.x,
+                    crouchY / 2f,
+                    characterController.center.z
+                );
+            }
+            // Optional: move camera down a bit for visual effect
+            if (playerCamera != null)
+            {
+                playerCamera.transform.localPosition = new Vector3(
+                    playerCamera.transform.localPosition.x,
+                    cameraYOffset - (standY - crouchY),
+                    playerCamera.transform.localPosition.z
+                );
+            }
         }
         if (Input.GetKeyUp(crouchKey))
         {
-            transform.localScale = new Vector3(
-                transform.localScale.x,
-                standY,
-                transform.localScale.z
-            );
+            if (characterController != null)
+            {
+                characterController.height = standY;
+                characterController.center = new Vector3(
+                    characterController.center.x,
+                    standY / 2f,
+                    characterController.center.z
+                );
+            }
+            if (playerCamera != null)
+            {
+                playerCamera.transform.localPosition = new Vector3(
+                    playerCamera.transform.localPosition.x,
+                    cameraYOffset,
+                    playerCamera.transform.localPosition.z
+                );
+            }
         }
         if (OnSlope())
         {
-            rb.AddForce(GetSlopeMoveDirection() * moveDirection.magnitude * 20f, ForceMode.Force);
+            // Use CharacterController movement for slope sliding instead of adding Rigidbody forces
+            if (characterController != null)
+            {
+                Vector3 slopeMove = GetSlopeMoveDirection() * moveDirection.magnitude * 20f * Time.deltaTime;
+                characterController.Move(slopeMove);
+            }
         }
     }
 

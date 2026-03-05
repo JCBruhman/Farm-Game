@@ -434,6 +434,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7251562c71fee4949b6bd779bc33a3ad, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  Multiplayer: {fileID: 0}
+  _uidString: 5034f758-822c-4239-9856-e32f4638b040
+  Reliability: 1
+  LocalMethodBehavior: 1
   maxHealth: 100
   chipSpeed: 2
   frontHealthBar: {fileID: 338484842167244067}
