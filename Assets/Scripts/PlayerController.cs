@@ -73,13 +73,14 @@ public class PlayerController : MonoBehaviour
         {
             standY = characterController.height;
         }
-        playerCamera.transform.position = new Vector3(
-            transform.position.x,
-            transform.position.y + cameraYOffset,
-            transform.position.z
-        );
-
-    playerCamera.transform.SetParent(transform);
+        // Parent the camera to the player and reset its local transform so it faces forward.
+        if (playerCamera != null)
+        {
+            playerCamera.transform.SetParent(transform);
+            // Place camera at the specified Y offset relative to the player and clear any rotation.
+            playerCamera.transform.localPosition = new Vector3(0f, cameraYOffset, 0f);
+            playerCamera.transform.localRotation = Quaternion.identity;
+        }
 
         // Lock cursor
         Cursor.lockState = CursorLockMode.Locked;
@@ -143,8 +144,10 @@ public class PlayerController : MonoBehaviour
         {
             rotationX += -Input.GetAxis("Mouse Y") * lookSpeed;
             rotationX = Mathf.Clamp(rotationX, -lookXLimit, lookXLimit);
-            playerCamera.transform.localRotation = Quaternion.Euler(rotationX, 0, 0);
-            transform.rotation *= Quaternion.Euler(0, Input.GetAxis("Mouse X") * lookSpeed, 0);
+            playerCamera.transform.localRotation = Quaternion.Euler(rotationX, 0f, 0f);
+            // Rotate the player around its local Y axis for mouse X movement. Using Rotate
+            // avoids quaternion accumulation issues from multiplying rotations directly.
+            transform.Rotate(0f, Input.GetAxis("Mouse X") * lookSpeed, 0f, Space.Self);
         }
 
         grounded = Physics.Raycast(
@@ -162,19 +165,11 @@ public class PlayerController : MonoBehaviour
 
         StateHandler();
 
-        // Crouch: adjust CharacterController height/center instead of scaling the transform.
+        // Crouch: adjust CharacterController height/center and keep any CapsuleCollider(s) in sync.
         if (Input.GetKeyDown(crouchKey))
         {
-            if (characterController != null)
-            {
-                characterController.height = crouchY;
-                characterController.center = new Vector3(
-                    characterController.center.x,
-                    crouchY / 2f,
-                    characterController.center.z
-                );
-            }
-            // Optional: move camera down a bit for visual effect
+            ApplyHeight(crouchY);
+            // Move camera down a bit for visual effect
             if (playerCamera != null)
             {
                 playerCamera.transform.localPosition = new Vector3(
@@ -186,15 +181,7 @@ public class PlayerController : MonoBehaviour
         }
         if (Input.GetKeyUp(crouchKey))
         {
-            if (characterController != null)
-            {
-                characterController.height = standY;
-                characterController.center = new Vector3(
-                    characterController.center.x,
-                    standY / 2f,
-                    characterController.center.z
-                );
-            }
+            ApplyHeight(standY);
             if (playerCamera != null)
             {
                 playerCamera.transform.localPosition = new Vector3(
@@ -252,5 +239,40 @@ public class PlayerController : MonoBehaviour
     private Vector3 GetSlopeMoveDirection()
     {
         return Vector3.ProjectOnPlane(moveDirection, slopeHit.normal).normalized;
+    }
+
+
+    private void ApplyHeight(float targetHeight)
+    {
+        if (characterController == null)
+            return;
+
+        float previousHeight = characterController.height;
+
+        // Set the CharacterController height and center.
+        characterController.height = targetHeight;
+        characterController.center = new Vector3(
+            characterController.center.x,
+            targetHeight / 2f,
+            characterController.center.z
+        );
+
+        // Update any CapsuleCollider components on this GameObject or children so physics colliders match.
+        CapsuleCollider[] capsules = GetComponentsInChildren<CapsuleCollider>();
+        foreach (var cap in capsules)
+        {
+            cap.height = targetHeight;
+            // Keep the capsule center consistent with the CharacterController's center in local space.
+            cap.center = characterController.center;
+        }
+
+        // Nudge the CharacterController by half the height difference so the bottom remains stable.
+        float heightDiff = targetHeight - previousHeight;
+        if (Mathf.Abs(heightDiff) > 0.0001f)
+        {
+            // Move by half the change. If the height decreases, this moves the controller down.
+            Vector3 move = new Vector3(0f, heightDiff / 2f, 0f);
+            characterController.Move(move);
+        }
     }
 }
