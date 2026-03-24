@@ -17,7 +17,7 @@ namespace AlterunaFPS
 		
 		public float PenetrationResistance = 0.5f;
 		public float DamageMultiplier = 1f;
-		public float HealthPoints = 0f;
+		public float HealthPoints = 100f;
 		
 		public UnityEvent<ushort> OnDeath;
 		

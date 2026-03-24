@@ -733,7 +733,7 @@ PlayerSettings:
     m_VersionCode: 1
     m_VersionName: 
   apiCompatibilityLevel: 6
-  activeInputHandler: 0
+  activeInputHandler: 2
   windowsGamepadBackendHint: 0
   cloudProjectId: 8d032773-792c-483d-8c0c-8c6b1153aaca
   framebufferDepthMemorylessMode: 0
@@ -744,7 +744,7 @@ PlayerSettings:
   - High
   - Very High
   - Ultra
-  projectName: 
+  projectName: FARM_GOON
   organizationId: bigbumm79
   cloudEnabled: 0
   legacyClampBlendShapeWeights: 0

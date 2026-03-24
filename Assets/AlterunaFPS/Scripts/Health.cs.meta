@@ -1,3 +1,13 @@
-﻿fileFormatVersion: 2
+fileFormatVersion: 2
 guid: eee3d9f35dac4beaafe4b368559bacfd
-timeCreated: 1686946247
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - Parent: {instanceID: 0}
+  - healthText: {fileID: 253770762559837675, guid: 865cec855ac214268afb04947edf38c9, type: 3}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
