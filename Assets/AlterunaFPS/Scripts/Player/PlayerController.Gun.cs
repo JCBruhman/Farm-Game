@@ -28,6 +28,7 @@ namespace AlterunaFPS
 		private float _gunBaseHeight;
 		
 		private Transform _gunLooker;
+		private Vector3 _gunPositionVelocity; // For SmoothDamp
 
 		private void InitializeGun()
 		{
@@ -54,38 +55,24 @@ namespace AlterunaFPS
 			{
 				CinemachineVirtualCameraInstance.Instance.ResetFov(ZoomOutTime);
 			}
-			
+
 			if (GunAnimator != null)
 			{
-
 				if (_firstPerson || Quaternion.Angle(_cameraTarget.rotation, GunRoot.parent.rotation) < 50)
 				{
-					
 					var camForward = _cameraTarget.forward;
-					
-					// move the gun to follow the camera
-					var rad = GetAngleBetweenAngles(_cameraTarget.eulerAngles.y, GunRoot.parent.eulerAngles.y) * Mathf.Deg2Rad;
-					GunRoot.localPosition = new Vector3(Mathf.Sin(rad / 2f) * DistanceFromBody, _gunBaseHeight + camForward.y * DistanceFromBody * 0.95f, Mathf.Cos(rad) * DistanceFromBody);
-					
-					// point that the gun is aiming at
-					
-					Vector3 point;
-					// aim gun at camera target
-					if (Physics.Raycast(_cameraTarget.position + camForward, camForward, out var hit, 50f) && hit.collider.gameObject != gameObject)
-					{
-						point = hit.point;
-					}
-					else
-					{
-						// if nothing is hit, aim at a point far away
-						point = camForward * 100 + _cameraTarget.position;
-					}
-					
-					
-					// rotate the gun to look at the point with some smoothing
-					_gunLooker.LookAt(point);
-					GunRoot.rotation = Quaternion.Lerp(GunRoot.rotation, _gunLooker.rotation, Time.deltaTime * 10);
-					
+
+					// Smooth the gun's position to reduce jitter
+					var targetPosition = new Vector3(
+						Mathf.Sin(GetAngleBetweenAngles(_cameraTarget.eulerAngles.y, GunRoot.parent.eulerAngles.y) * Mathf.Deg2Rad / 2f) * DistanceFromBody,
+						_gunBaseHeight + camForward.y * DistanceFromBody * 0.95f,
+						Mathf.Cos(GetAngleBetweenAngles(_cameraTarget.eulerAngles.y, GunRoot.parent.eulerAngles.y) * Mathf.Deg2Rad) * DistanceFromBody
+					);
+					GunRoot.localPosition = Vector3.SmoothDamp(GunRoot.localPosition, targetPosition, ref _gunPositionVelocity, 0.1f);
+
+					// Rotate the gun to look at the point with smoothing
+					_gunLooker.LookAt(camForward * 100 + _cameraTarget.position);
+					GunRoot.rotation = Quaternion.Lerp(GunRoot.rotation, _gunLooker.rotation, Time.deltaTime * 5);
 				}
 
 				IKController.IkActive = true;

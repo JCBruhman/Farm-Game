@@ -3,9 +3,7 @@ guid: eee3d9f35dac4beaafe4b368559bacfd
 MonoImporter:
   externalObjects: {}
   serializedVersion: 2
-  defaultReferences:
-  - Parent: {instanceID: 0}
-  - healthText: {fileID: 253770762559837675, guid: 865cec855ac214268afb04947edf38c9, type: 3}
+  defaultReferences: []
   executionOrder: 0
   icon: {instanceID: 0}
   userData: 

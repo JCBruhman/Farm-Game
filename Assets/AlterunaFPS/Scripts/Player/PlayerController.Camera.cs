@@ -37,6 +37,7 @@ namespace AlterunaFPS
 		private float _bodyRotate = 0f;
 		
 		private Transform _cameraTarget;
+		private Vector3 _currentVelocity; // For SmoothDamp
 		
 		public bool FirstPerson
 		{
@@ -80,9 +81,19 @@ namespace AlterunaFPS
 		
 		private void CameraRotation(bool lockInput = false)
 		{
+			// Smooth camera target position to reduce shake
+			if (_cameraTarget != null && _firstPerson)
+			{
+				_cameraTarget.position = Vector3.SmoothDamp(
+					_cameraTarget.position,
+					FirstPersonCameraTarget.position,
+					ref _currentVelocity,
+					FirstPersonCameraRotationSmoothing
+				);
+			}
+
 			// smooths POV hands
-			if (_isOwner && _firstPerson)
-				_animator.Update(0);
+			
 			
 			bool AllowInput = _isOwner && !lockInput;
 
@@ -136,17 +147,22 @@ namespace AlterunaFPS
 				_cinemachineTargetPitch = ClampAngle(_cinemachineTargetPitch, BottomClamp, TopClamp);
 			}
 
-			// Cinemachine will follow this target
-			if (!_firstPerson)
-			{
-				_cameraTarget.rotation = Quaternion.Euler(_cinemachineTargetPitch + CameraAngleOverride, _cinemachineTargetYaw, 0.0f);
-			}
-			else
+			// Smooth camera rotation
+			if (_firstPerson)
 			{
 				_cameraTarget.rotation = Quaternion.Lerp(
 					_cameraTarget.rotation,
 					Quaternion.Euler(_cinemachineTargetPitch, _cinemachineTargetYaw, 0),
-					Time.deltaTime * (FirstPersonCameraRotationSmoothing / Time.smoothDeltaTime));
+					Time.deltaTime * (FirstPersonCameraRotationSmoothing / Time.smoothDeltaTime)
+				);
+			}
+			else
+			{
+				_cameraTarget.rotation = Quaternion.Euler(
+					_cinemachineTargetPitch + CameraAngleOverride,
+					_cinemachineTargetYaw,
+					0.0f
+				);
 			}
 
 			// update animator if using character
