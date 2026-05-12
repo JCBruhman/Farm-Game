@@ -2,9 +2,8 @@ using UnityEngine;
 
 namespace AlterunaFPS
 {
-	public partial class PlayerController
+	public partial class PlayerController : MonoBehaviour
 	{
-		
 		[Header("Cinemachine"), SerializeField]
 		private bool _firstPerson = true;
 		
@@ -37,8 +36,9 @@ namespace AlterunaFPS
 		private float _bodyRotate = 0f;
 		
 		private Transform _cameraTarget;
-		private Vector3 _currentVelocity; // For SmoothDamp
-		
+
+		// Commit is defined on the Synchronizable base or elsewhere in the partial class.
+
 		public bool FirstPerson
 		{
 			get => _firstPerson;
@@ -81,19 +81,9 @@ namespace AlterunaFPS
 		
 		private void CameraRotation(bool lockInput = false)
 		{
-			// Smooth camera target position to reduce shake
-			if (_cameraTarget != null && _firstPerson)
-			{
-				_cameraTarget.position = Vector3.SmoothDamp(
-					_cameraTarget.position,
-					FirstPersonCameraTarget.position,
-					ref _currentVelocity,
-					FirstPersonCameraRotationSmoothing
-				);
-			}
-
 			// smooths POV hands
-			
+			if (_isOwner && _firstPerson)
+				_animator.Update(0);
 			
 			bool AllowInput = _isOwner && !lockInput;
 
@@ -107,7 +97,7 @@ namespace AlterunaFPS
 
 			if (_firstPerson)
 			{
-				var euler = NormalizeAnglePos(transform.localRotation.eulerAngles.y);
+				var euler = NormalizeAnglePos(_transform.localRotation.eulerAngles.y);
 
 
 				const float maxDifference = 90f;
@@ -119,7 +109,7 @@ namespace AlterunaFPS
 					_bodyRotate = NormalizeAngle(_bodyRotate);
 
 					// apply rotation
-					transform.rotation = Quaternion.Euler(0, _bodyRotate, 0);
+					_transform.rotation = Quaternion.Euler(0, _bodyRotate, 0);
 				}
 				else if (difference < -maxDifference)
 				{
@@ -127,7 +117,7 @@ namespace AlterunaFPS
 					_bodyRotate = NormalizeAngle(_bodyRotate);
 
 					// apply rotation
-					transform.rotation = Quaternion.Euler(0, _bodyRotate, 0);
+					_transform.rotation = Quaternion.Euler(0, _bodyRotate, 0);
 				}
 
 				_cinemachineTargetYaw = NormalizeAnglePos(_cinemachineTargetYaw);
@@ -147,29 +137,24 @@ namespace AlterunaFPS
 				_cinemachineTargetPitch = ClampAngle(_cinemachineTargetPitch, BottomClamp, TopClamp);
 			}
 
-			// Smooth camera rotation
-			if (_firstPerson)
+			// Cinemachine will follow this target
+			if (!_firstPerson)
+			{
+				_cameraTarget.rotation = Quaternion.Euler(_cinemachineTargetPitch + CameraAngleOverride, _cinemachineTargetYaw, 0.0f);
+			}
+			else
 			{
 				_cameraTarget.rotation = Quaternion.Lerp(
 					_cameraTarget.rotation,
 					Quaternion.Euler(_cinemachineTargetPitch, _cinemachineTargetYaw, 0),
-					Time.deltaTime * (FirstPersonCameraRotationSmoothing / Time.smoothDeltaTime)
-				);
-			}
-			else
-			{
-				_cameraTarget.rotation = Quaternion.Euler(
-					_cinemachineTargetPitch + CameraAngleOverride,
-					_cinemachineTargetYaw,
-					0.0f
-				);
+					Time.deltaTime * (FirstPersonCameraRotationSmoothing / Time.smoothDeltaTime));
 			}
 
 			// update animator if using character
 			if (_hasAnimator)
 			{
 				// Calculate the difference in Euler angles
-				Vector3 eulerDifference = new Vector3(_cinemachineTargetPitch, _cinemachineTargetYaw, 0f) - transform.localRotation.eulerAngles;
+				Vector3 eulerDifference = new Vector3(_cinemachineTargetPitch, _cinemachineTargetYaw, 0f) - _transform.localRotation.eulerAngles;
 
 				// Normalize the difference to the range [-180, 180]
 				eulerDifference = NormalizeEulerAnglesXY(eulerDifference);

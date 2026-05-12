@@ -8,7 +8,7 @@ namespace AlterunaFPS
 	public partial class PlayerController
 	{
 		[Header("Health")]
-		public float MaxHealth = 10f;
+		public float MaxHealth = 20f;
 		
 		private Health _health;
 		private int _lastSpawnIndex;

@@ -1,11 +1,22 @@
 ﻿using System.Linq;
+using Alteruna;
 using UnityEngine;
 
 namespace AlterunaFPS
 {
-	public partial class PlayerController
-	{
-		
+    public partial class PlayerController : MonoBehaviour
+    {
+        // Consolidate Awake methods
+        private GameObject _gameObject;
+        private Multiplayer _multiplayer;
+
+        private void Awake()
+        {
+            _gameObject = gameObject;
+            _multiplayer = Multiplayer.Instance;
+            InitializeGun(); // Ensure gun initialization logic is preserved
+        }
+
 		[Header("Gun")]
 		public Transform GunRoot;
 		public Transform FirePoint;
@@ -15,7 +26,10 @@ namespace AlterunaFPS
 		public int GunMagazineSize = 5;
 		public float GunFireTime = 0.2f;
 		public float GunReloadTime = 2.35f;
+		public float GunDamage = 10f;
+		public float GunPenetration = 10f;
 		public float DistanceFromBody = 0.3f;
+		public bool GunAutomatic = false;
 		[Header("Aiming")]
 		public float ZoomFov = 30f;
 		public float ZoomInTime = 0.2f;
@@ -28,7 +42,6 @@ namespace AlterunaFPS
 		private float _gunBaseHeight;
 		
 		private Transform _gunLooker;
-		private Vector3 _gunPositionVelocity; // For SmoothDamp
 
 		private void InitializeGun()
 		{
@@ -47,32 +60,49 @@ namespace AlterunaFPS
 
 		private void GunAction(bool lockInput = false)
 		{
-			if (Input.GetKey(KeyCode.Mouse1))
+			if (_isOwner)
 			{
-				CinemachineVirtualCameraInstance.Instance.SetFov(ZoomFov, ZoomInTime);
-			}
-			else
-			{
-				CinemachineVirtualCameraInstance.Instance.ResetFov(ZoomOutTime);
+				if (Input.GetKey(KeyCode.Mouse1))
+				{
+					CinemachineVirtualCameraInstance.Instance.SetFov(ZoomFov, ZoomInTime);
+				}
+				else
+				{
+					CinemachineVirtualCameraInstance.Instance.ResetFov(ZoomOutTime);
+				}
 			}
 
 			if (GunAnimator != null)
 			{
+
 				if (_firstPerson || Quaternion.Angle(_cameraTarget.rotation, GunRoot.parent.rotation) < 50)
 				{
+					
 					var camForward = _cameraTarget.forward;
-
-					// Smooth the gun's position to reduce jitter
-					var targetPosition = new Vector3(
-						Mathf.Sin(GetAngleBetweenAngles(_cameraTarget.eulerAngles.y, GunRoot.parent.eulerAngles.y) * Mathf.Deg2Rad / 2f) * DistanceFromBody,
-						_gunBaseHeight + camForward.y * DistanceFromBody * 0.95f,
-						Mathf.Cos(GetAngleBetweenAngles(_cameraTarget.eulerAngles.y, GunRoot.parent.eulerAngles.y) * Mathf.Deg2Rad) * DistanceFromBody
-					);
-					GunRoot.localPosition = Vector3.SmoothDamp(GunRoot.localPosition, targetPosition, ref _gunPositionVelocity, 0.1f);
-
-					// Rotate the gun to look at the point with smoothing
-					_gunLooker.LookAt(camForward * 100 + _cameraTarget.position);
-					GunRoot.rotation = Quaternion.Lerp(GunRoot.rotation, _gunLooker.rotation, Time.deltaTime * 5);
+					
+					// move the gun to follow the camera
+					var rad = GetAngleBetweenAngles(_cameraTarget.eulerAngles.y, GunRoot.parent.eulerAngles.y) * Mathf.Deg2Rad;
+					GunRoot.localPosition = new Vector3(Mathf.Sin(rad / 2f) * DistanceFromBody, _gunBaseHeight + camForward.y * DistanceFromBody * 0.95f, Mathf.Cos(rad) * DistanceFromBody);
+					
+					// point that the gun is aiming at
+					
+					Vector3 point;
+					// aim gun at camera target
+					if (Physics.Raycast(_cameraTarget.position + camForward, camForward, out var hit, 50f) && hit.collider.gameObject != _gameObject)
+					{
+						point = hit.point;
+					}
+					else
+					{
+						// if nothing is hit, aim at a point far away
+						point = camForward * 100 + _cameraTarget.position;
+					}
+					
+					
+					// rotate the gun to look at the point with some smoothing
+					_gunLooker.LookAt(point);
+					GunRoot.rotation = Quaternion.Lerp(GunRoot.rotation, _gunLooker.rotation, Time.deltaTime * 10);
+					
 				}
 
 				IKController.IkActive = true;
@@ -86,12 +116,12 @@ namespace AlterunaFPS
 				// Only allow sending the fire command if the player is owner.
 				if (_isOwner)
 				{
-					if (Input.GetKeyDown(KeyCode.Mouse0) && _gunMagazine > 0)
+					if (_gunMagazine > 0 && ((GunAutomatic && Input.GetKey(KeyCode.Mouse0)) || (!GunAutomatic && Input.GetKeyDown(KeyCode.Mouse0))))
 					{
 						if (_offline)
-							FireBullet(0, FirePoint.position, FirePoint.forward);
+							FireBullet(0, FirePoint.position, FirePoint.forward, GunPenetration, GunDamage);
 						else
-							BroadcastRemoteMethod(nameof(FireBullet), Multiplayer.GetUser().Index, FirePoint.position, FirePoint.forward, 10f, 10f);
+							BroadcastRemoteMethod(nameof(FireBullet), _multiplayer.GetUser().Index, FirePoint.position, FirePoint.forward, GunPenetration, GunDamage);
 						//FireBullet(FirePoint.position, FirePoint.forward);
 						return;
 					}
